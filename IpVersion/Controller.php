@@ -26,7 +26,7 @@ class Controller extends \Piwik\Plugin\Controller
             : ['nb_visits'];
 
         $selectableColumns = ['nb_visits', 'nb_actions'];
-        if (SettingsPiwik::isUniqueVisitorsEnabled(Common::getRequestVar('period', false))) {
+        if (SettingsPiwik::isUniqueVisitorsEnabled(Common::getRequestVar('period', '', 'string'))) {
             $selectableColumns[] = 'nb_uniq_visitors';
         }
         $view->config->selectable_columns = $selectableColumns;

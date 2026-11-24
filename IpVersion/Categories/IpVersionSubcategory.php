@@ -8,6 +8,7 @@
  * @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL v3 or later
  */
 
+
 namespace Piwik\Plugins\IpVersion\Categories;
 
 use Piwik\Category\Subcategory;

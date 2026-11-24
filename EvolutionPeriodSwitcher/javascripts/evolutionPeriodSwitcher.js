@@ -6,11 +6,26 @@
  * This script replaces that behavior: it keeps period=range, preserves the
  * original date range, and adds force_evolution_period for the server-side
  * OverridableEvolutionPeriodSelector to pick up.
+ *
+ * Matomo 6: the core binds the period click as a delegated handler
+ * ('click.reportAction' on the scope returned by _periodsScope()), and the
+ * period menu is rendered by Vue (PeriodsMenu.vue). We therefore unbind and
+ * rebind on the same scope/namespace/selector instead of on the icons.
  */
 (function ($, require) {
     var exports = require('piwik/UI');
     var EvolutionProto = exports.JqplotEvolutionGraphDataTable.prototype;
     var originalPostBind = EvolutionProto.postBindEventsAndApplyStyleHook;
+    var PERIOD_SELECTOR = '.dataTablePeriods .tableIcon';
+
+    function markActive(scope, period) {
+        $(PERIOD_SELECTOR, scope).each(function () {
+            var $el = $(this);
+            var isActive = $el.attr('data-period') === period;
+            $el.toggleClass('activeIcon', isActive);
+            $el.attr('aria-checked', isActive ? 'true' : 'false');
+        });
+    }
 
     EvolutionProto.postBindEventsAndApplyStyleHook = function (domElem) {
         if (originalPostBind) {
@@ -21,56 +36,31 @@
         var evolutionPeriod = self.param.evolutionPeriod;
 
         // Only act when we're in range mode with an evolution period set by the plugin
-        if (!evolutionPeriod) {
+        if (!evolutionPeriod || self.param.period !== 'range') {
             return;
         }
 
-        // Update the period dropdown label and active icon to reflect the actual display period
-        var piwikPeriods = window.CoreHome.Periods;
-        var displayPeriodObj = piwikPeriods.get(evolutionPeriod);
-        if (displayPeriodObj) {
-            $('.periodName', domElem).html(displayPeriodObj.getDisplayText());
-        }
+        var scope = typeof self._periodsScope === 'function' ? self._periodsScope(domElem) : $(domElem);
 
-        // Update active icon highlighting
-        $('.dataTablePeriods .tableIcon', domElem).each(function () {
-            var $el = $(this);
-            if ($el.attr('data-period') === evolutionPeriod) {
-                $el.addClass('activeIcon');
-            } else {
-                $el.removeClass('activeIcon');
-            }
-        });
+        // The Vue menu renders a tick later, so highlight after it is in the DOM.
+        setTimeout(function () {
+            markActive(scope, self.param.evolutionPeriod);
+        }, 0);
 
-        // Replace the click handler that handlePeriod() already bound
-        var $periodSelect = $('.dataTablePeriods .tableIcon', domElem);
-        $periodSelect.off('click');
-        $periodSelect.on('click', function () {
-            var newPeriod = $(this).attr('data-period');
-            if (!newPeriod || newPeriod === self.param.evolutionPeriod) {
-                return;
-            }
-
-            // Update UI label
-            var periodObj = piwikPeriods.get(newPeriod);
-            if (periodObj) {
-                $('.periodName', domElem).html(periodObj.getDisplayText());
-            }
-
-            // Update active icon
-            $periodSelect.each(function () {
-                var $el = $(this);
-                if ($el.attr('data-period') === newPeriod) {
-                    $el.addClass('activeIcon');
-                } else {
-                    $el.removeClass('activeIcon');
+        // Replace the delegated click handler bound by the core handlePeriod()
+        scope.off('click.reportAction', PERIOD_SELECTOR)
+            .on('click.reportAction', PERIOD_SELECTOR, function () {
+                var newPeriod = $(this).attr('data-period');
+                if (!newPeriod || newPeriod === self.param.evolutionPeriod) {
+                    return;
                 }
-            });
 
-            // Keep period=range and the original date, just add force_evolution_period
-            self.param['force_evolution_period'] = newPeriod;
-            self.param['evolutionPeriod'] = newPeriod;
-            self.reloadAjaxDataTable();
-        });
+                markActive(scope, newPeriod);
+
+                // Keep period=range and the original date, just add force_evolution_period
+                self.param['force_evolution_period'] = newPeriod;
+                self.param['evolutionPeriod'] = newPeriod;
+                self.reloadAjaxDataTable();
+            });
     };
 })(jQuery, require);

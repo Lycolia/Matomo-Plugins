@@ -4,9 +4,9 @@
     "version": "0.1.0",
     "theme": false,
     "require": {
-        "matomo": ">=5.14.2"
+        "matomo": ">=5.14.2,<7.0.0-b1"
     },
-    "license": "AGPL-3.0-or-later",
+    "license": "GPL-3.0-or-later",
     "authors": [
         {
             "name": "Lycolia Rizzim",
